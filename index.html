@@ -178,9 +178,9 @@ const MAPAS = {"escondidas":{"dur":235.6,"bpm":92.0,"fp":30601,"f":"EAwRGwoYHmFb
 "use strict";
 const $ = s => document.querySelector(s), quieto = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const NIVELES = [
-  {n:"A dos calles", d:"Difícil",       max:600000,  v:[.048,.095,.135], cae:1.5, falla:6, rap:1},
-  {n:"A una calle",  d:"Muy difícil",   max:800000,  v:[.043,.085,.120], cae:1.22,  falla:6, rap:1.25},
-  {n:"En el portal", d:"Infernal",      max:1000000, v:[.038,.074,.105], cae:1.0,  falla:5, rap:1.5}];
+  {n:"A dos calles", d:"Difícil",       max:600000,  cae:1.25, falla:5, rap:1},
+  {n:"A una calle",  d:"Muy difícil",   max:800000,  cae:.95,  falla:5, rap:1.25},
+  {n:"En el portal", d:"Infernal",      max:1000000, cae:.72,  falla:5, rap:1.5}];
 const CANCIONES = [
   {id:"escondidas", n:"A escondidas", m:{a:"#2a12c9",b:"#ff3d9a",sol:"#ffd84a",calle:"#1a0b6b",s1:"#3a1fd6",s2:"#4a2cf0",luz:"#ffd400"}},
   {id:"eva", n:"Detrás de Eva", m:{a:"#00a6b8",b:"#b8f53c",sol:"#ff2d46",calle:"#06395c",s1:"#0fae5a",s2:"#19c468",luz:"#ffe600"}},
@@ -204,8 +204,8 @@ const TODAS = [...CANCIONES, ...PIANO], porId = id => TODAS.find(c => c.id === i
 const leer = (k, d) => { try { return JSON.parse(localStorage.getItem("dca." + k)) ?? d } catch { return d } };
 const guardar = (k, v) => { try { localStorage.setItem("dca." + k, JSON.stringify(v)) } catch {} };
 let nombre = leer("nombre", ""), records = leer("records", {}), tablaLocal = leer("tabla", {}), cola = leer("cola", []);
-const aj = Object.assign({lat:0, vel:1, vol:1, toque:false, previa:true, alt:false}, leer("ajustes", {}));
-const miles = n => Math.round(n).toLocaleString("es-ES", {useGrouping:"always"});
+const aj = Object.assign({lat:0, vel:1, vol:1, toque:false, previa:true}, leer("ajustes", {}));
+const fMiles = new Intl.NumberFormat("es-ES", {useGrouping:"always"}), miles = n => fMiles.format(Math.round(n));
 const clave = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 14);
 
 /* ---------- ranking ---------- */
@@ -253,14 +253,13 @@ const tela = (w, h) => { const c = document.createElement("canvas"); c.width = M
 const tactil = matchMedia("(pointer:coarse)").matches;
 
 function medir() {
-  const w = innerWidth, h = innerHeight; D = Math.min(devicePixelRatio || 1, 2.5, Math.sqrt(3.4e6 / (w * h))) * calidad; D = Math.max(D, Math.min(1, devicePixelRatio || 1));
+  const w = innerWidth, h = innerHeight; D = Math.min(devicePixelRatio || 1, tactil ? 2 : 2.5, Math.sqrt(3.4e6 / (w * h))) * calidad; D = Math.max(D, Math.min(1, devicePixelRatio || 1));
   W = Math.round(w * D); H = Math.round(h * D); lienzo.width = W; lienzo.height = H; textos.clear(); cielos.clear(); if (J) prepararTextos();
   /* calle en perspectiva: u=0 es la línea de toque, u=1 el horizonte */
-  const K = .5, yT = H * (h < 520 ? .2 : .19), yL = H * (h < 520 ? .79 : .8), s1 = 1 / (1 + K), vp = (yT - yL * s1) / (1 - s1), ancho = Math.min(W * .985, 700 * D, H * 1.15), cx = W / 2, sB = (H - vp) / (yL - vp);
-  G = {K, yT, yL, vp, w:ancho, c:ancho / 4, x:cx - ancho / 2, cx, uB:(1 / sB - 1) / K, r:Math.max(2, ancho * .012)};
-  G.haz = CARRIL.map(q => { const f = g.createLinearGradient(0, yT, 0, yL); f.addColorStop(0, q.c + "00"); f.addColorStop(1, q.c + "b0"); return f });
+  const K = .22, yT = H * (h < 520 ? .2 : .19), yL = H * (h < 520 ? .79 : .8), s1 = 1 / (1 + K), vp = (yT - yL * s1) / (1 - s1), ancho = Math.min(W * .985, 700 * D, H * 1.15), cx = W / 2, sB = (H - vp) / (yL - vp);
+  G = {K, yT, yL, vp, w:ancho, c:ancho / 4, x:cx - ancho / 2, cx, uB:(1 / sB - 1) / K, r:Math.max(2, ancho * .012), bot:[]}; G.largo = Math.min(G.c * 1.5, H * .2) / ((yL - vp) * K);
   G.sirena = [[0, "#ff1f3d"], [W, "#1f6bff"]].map(([x, c]) => { const f = g.createRadialGradient(x, H * .4, 0, x, H * .4, Math.min(W * .5, H * .55)); f.addColorStop(0, c + "c0"); f.addColorStop(1, c + "00"); return f });
-  colorear(mundo, true); $("#bPausa").style.left = Math.max(12, G.x / D * (W > H ? 1 : 0) - 64) + "px";
+  colorear(mundo, true); if (J) J.v = null; $("#bPausa").style.left = Math.max(12, G.x / D * (W > H ? 1 : 0) - 64) + "px";
 }
 const S = u => 1 / (1 + G.K * u), Y = s => G.vp + (G.yL - G.vp) * s, X = (c, s) => G.cx + (G.x + c * G.c - G.cx) * s;
 
@@ -278,9 +277,9 @@ function colorear(m, ya) {
   const e = document.documentElement.style; e.setProperty("--a", m.a); e.setProperty("--b", m.b); e.setProperty("--calle", m.calle); document.querySelector("meta[name=theme-color]").content = m.a;
 }
 const banda = new Uint8Array(64), alturas = new Float32Array(40), casa = (() => { const r = azar(9), a = []; for (let i = 0; i < 40; i++) a.push(.35 + r() * .5); return a })();
-let pulso = 0;
+let pulso = 0, nBanda = 0;
 function ciudad(ms) {
-  if (analiza && ctx.state === "running") analiza.getByteFrequencyData(banda); else banda.fill(0);
+  if (tactil && ++nBanda % 3) ; else if (analiza && ctx.state === "running") analiza.getByteFrequencyData(banda); else banda.fill(0);
   const graves = (banda[1] + banda[2] + banda[3]) / 765; pulso += (graves - pulso) * .35;
   g.drawImage(cielo, 0, 0); if (cieloAnt) { const p = (ms - cambio) / 280; if (p >= 1) cieloAnt = null; else { g.globalAlpha = 1 - p; g.drawImage(cieloAnt, 0, 0); g.globalAlpha = 1 } }
   const hy = G.yT, R = Math.max(W, H) * .75, giro = quieto ? 0 : ms / 9000;
@@ -311,6 +310,7 @@ const cifras = (s, px, col, x, y, e, al) => { let w = 0; for (const c of s) w +=
 function prepararTextos() {
   for (const c of "0123456789") { for (const q of ["#fff", "#ffd400"]) rotulo(c, G.w * .2, q); rotulo(c, 32 * D, "#fff") } rotulo(".", 32 * D, "#fff");
   [["¡Clavado!", "#ffd400"], ["Bien", "#5bea4b"], ["Justo", "#19d3f3"], ["Fallo", "#ff5a4a"]].forEach(([a, b]) => rotulo(a, G.w * .068, b)); for (const q of ["#fff", "#ff8a7a"]) rotulo("Sospecha", 14 * D, q);
+  for (let c = 0; c < 4; c++) { boton(c, 0); boton(c, 1) }
   CARRIL.forEach((q, i) => { rotulo("DFJK"[i], G.c * .4, "#fff"); rotulo("DFJK"[i], G.c * .4, q.c) });
 }
 /* chispas: lista fija, sin crear objetos durante la partida */
@@ -329,36 +329,43 @@ function tecla(c, u, largo, op) {
 let bajar = false, ultimo = 0, lentos = 0, vistos = 0, tMenu = 0;
 /* si el dispositivo no llega, baja un poco la resolución en vez de dar tirones */
 function vigilar(dt) { if (dt > .1) return; vistos++; if (dt > .0215) lentos++; if (vistos >= 150) { if (lentos > 60) bajar = true; vistos = lentos = 0 } }
+/* Márgenes: mandan los ojos. Si la tecla toca el botón, cuenta; cuanto más dentro, mejor nota. */
+function margen() { const T = G.largo * J.N.cae / aj.vel; return [Math.max(.08, T * .32), Math.max(.14, T * .56), Math.min(.28, Math.max(.2, T * .82))] }
+/* los botones se dibujan una vez y se reutilizan como imagen */
+function boton(c, on) {
+  const id = c * 2 + on; if (G.bot[id]) return G.bot[id];
+  const lp = G.largo * 1.04, sa = S(lp / 2), sb = S(-lp / 2), r0 = G.r * 1.3, x0 = Math.floor(Math.min(X(c, sa), X(c, sb)) - r0 - 4 * D), x1 = Math.max(X(c + 1, sa), X(c + 1, sb)) + r0 + 4 * D, y0 = Math.floor(Y(sa) - 4 * D), y1 = Y(sb) + G.c * .2 + 4 * D;
+  const t = tela(x1 - x0, y1 - y0), x = t.getContext("2d"), q = CARRIL[c], dy = on ? G.c * .05 : 0; x.translate(-x0, -y0); x.lineJoin = "round";
+  const xa = X(c + .05, sa) + r0, xb = X(c + .95, sa) - r0, xc = X(c + .95, sb) - r0, xd = X(c + .05, sb) + r0, ya = Y(sa) + r0 + dy, yb = Y(sb) - r0 + dy;
+  const f = (h, k, col, an) => { x.lineWidth = an; x.fillStyle = x.strokeStyle = col; x.beginPath(); x.moveTo(xa + k, ya + h + k); x.lineTo(xb - k, ya + h + k); x.lineTo(xc - k, yb + h - k); x.lineTo(xd + k, yb + h - k); x.closePath(); x.fill(); x.stroke() };
+  f(G.c * .13 - dy, 0, q.o, r0 * 2); f(0, 0, on ? "#fff" : q.c, r0 * 2 + 5 * D); f(0, r0 * .5, on ? q.c : "#170a45", r0 * 2 - D);
+  if (tactil) { const e = Math.min(G.c * .031, (yb - ya) * .038); x.translate(X(c + .5, 1), (ya + yb) / 2); x.scale(e, e * .9); x.fillStyle = on ? "#fff" : q.c; x.fill(ICONO[c]) }
+  else { const w = rotulo("DFJK"[c], G.c * .4, on ? "#fff" : q.c); x.drawImage(w, X(c + .5, 1) - w.width / 2, (ya + yb) / 2 - w.height * .5) }
+  return G.bot[id] = {t, x:x0, y:y0};
+}
 /* ms es la marca de tiempo del propio refresco de pantalla: así el avance es regular */
 function cuadro(ms) {
   requestAnimationFrame(cuadro); const dt = Math.max(0, Math.min(.05, (ms - ultimo) / 1000)); if (document.hidden) return; if (J?.estado === "juega") vigilar((ms - ultimo) / 1000); ultimo = ms;
   if (J?.estado === "pausa") return;
   if (!J) { if (!$("#hoja").hidden) return; tMenu += dt * (.5 + pulso); ciudad(ms); calle(tMenu, false); volarChispas(dt); return }
-  reloj(); const t = ahora(ms), cae = J.N.cae / aj.vel, v = J.N.v;
+  reloj(); const t = ahora(ms), cae = J.N.cae / aj.vel, v = J.v ??= margen();
   if (J.estado === "juega") {
     for (let i = J.i0; i < J.notas.length; i++) { const n = J.notas[i]; if (n.t > t - v[2]) break; if (!n.j) { n.j = 4; n.perdida = true; if (n.d) { n.fin = true; J.cuenta[FALLO]++ } J.efectos.push({c:n.c, q:FALLO, ms, u:9}); sumar(FALLO); if (J.estado === "fin") break } if (i === J.i0 && n.t + n.d < t - 1) J.i0++ }
     for (let c = 0; c < 4; c++) { const n = J.sosten[c]; if (n && J.estado === "juega" && t >= n.t + n.d) { J.sosten[c] = null; n.fin = true; J.efectos.push({c, q:0, ms}); sumar(0) } }
     if (J.estado === "juega" && t > J.dur + .1) acabar(true);
   }
-  const fiesta = J.combo >= 50, largo = Math.min(G.c * .98, H * .19) / ((G.yL - G.vp) * G.K);
+  const fiesta = J.combo >= 50, largo = G.largo;
   ciudad(ms); calle(t, fiesta && !quieto);
   // carriles
-  for (let c = 0; c < 4; c++) { g.fillStyle = CARRIL[c].c; g.globalAlpha = .13; g.beginPath(); trozo(c, c + 1, S(1), S(G.uB)); g.fill(); g.globalAlpha = 1; if (J.abajo[c]) { g.fillStyle = G.haz[c]; g.beginPath(); trozo(c, c + 1, S(1), 1); g.fill() } }
+  for (let c = 0; c < 4; c++) { g.fillStyle = CARRIL[c].c; g.globalAlpha = .13; g.beginPath(); trozo(c, c + 1, S(1), S(G.uB)); g.fill(); g.globalAlpha = 1; if (J.abajo[c]) { g.globalAlpha = .22; g.beginPath(); trozo(c, c + 1, S(1), 1); g.fill(); g.globalAlpha = 1 } }
   g.fillStyle = "#ffffff30"; g.beginPath(); while (J.l0 < J.lineas.length && J.lineas[J.l0] < t - .4) J.l0++; for (let i = J.l0; i < J.lineas.length; i++) { const u = (J.lineas[i] - t) / cae; if (u > 1) break; if (u > G.uB) { const s = S(u), y = Y(s); g.rect(X(0, s), y - D * s, (X(4, s) - X(0, s)), 2.4 * D * s) } } g.fill();
   g.fillStyle = "#ffffff8c"; g.beginPath(); for (let c = 1; c < 4; c++) trozo(c - .012, c + .012, S(1), S(G.uB)); g.fill();
   // combo y juicio, por debajo de las teclas
   const rot = J.rot, dr = rot ? ms - rot.ms : 1e9;
-  if (J.combo > 4) { const px = G.w * .2, e = quieto ? 1 : 1 + .22 * Math.max(0, 1 - dr / 120); g.globalAlpha = .92; cifras(String(J.combo), px, fiesta ? "#ffd400" : "#fff", G.cx, H * .3 - px * .5 * (e - 1), e, .5); g.globalAlpha = 1 }
-  if (dr < 420) { const q = rot.q, r = rotulo(["¡Clavado!", "Bien", "Justo", "Fallo"][q], G.w * .068, ["#ffd400", "#5bea4b", "#19d3f3", "#ff5a4a"][q]), e = quieto ? 1 : dr < 90 ? .7 + .3 * dr / 90 : 1; g.globalAlpha = Math.min(1, (420 - dr) / 160); g.drawImage(r, G.cx - r.width * e / 2, H * .3 + G.w * .25 - r.height * e / 2, r.width * e, r.height * e); g.globalAlpha = 1 }
+  if (J.combo > 4) { const px = G.w * .2, e = 1; g.globalAlpha = .92; cifras(String(J.combo), px, fiesta ? "#ffd400" : "#fff", G.cx, H * .3 - px * .5 * (e - 1), e, .5); g.globalAlpha = 1 }
+  if (dr < 420) { const q = rot.q, r = rotulo(["¡Clavado!", "Bien", "Justo", "Fallo"][q], G.w * .068, ["#ffd400", "#5bea4b", "#19d3f3", "#ff5a4a"][q]), e = 1; g.globalAlpha = Math.min(1, (420 - dr) / 160); g.drawImage(r, G.cx - r.width * e / 2, H * .3 + G.w * .25 - r.height * e / 2, r.width * e, r.height * e); g.globalAlpha = 1 }
   // botones de la línea de toque
-  const lp = largo * 1.04, sa = S(lp / 2), sb = S(-lp / 2), r0 = G.r * 1.3;
-  for (let c = 0; c < 4; c++) {
-    const q = CARRIL[c], on = J.abajo[c] > 0, dy = on ? G.c * .05 : 0, xa = X(c + .05, sa) + r0, xb = X(c + .95, sa) - r0, xc = X(c + .95, sb) - r0, xd = X(c + .05, sb) + r0, ya = Y(sa) + r0 + dy, yb = Y(sb) - r0 + dy;
-    g.lineJoin = "round"; g.lineWidth = r0 * 2; const f = (h, col) => { g.fillStyle = g.strokeStyle = col; g.beginPath(); g.moveTo(xa, ya + h); g.lineTo(xb, ya + h); g.lineTo(xc, yb + h); g.lineTo(xd, yb + h); g.closePath(); g.fill(); g.stroke() };
-    f(G.c * .13 - dy, q.o); g.lineWidth = r0 * 2 + 5 * D; f(0, on ? "#fff" : q.c); g.lineWidth = r0 * 2 - D; const k = r0 * .5; g.fillStyle = g.strokeStyle = on ? q.c : "#170a45"; g.beginPath(); g.moveTo(xa + k, ya + k); g.lineTo(xb - k, ya + k); g.lineTo(xc - k, yb - k); g.lineTo(xd + k, yb - k); g.closePath(); g.fill(); g.stroke();
-    if (tactil) { const e = Math.min(G.c * .028, (yb - ya) * .038); g.save(); g.translate(X(c + .5, 1), (ya + yb) / 2); g.scale(e, e * .85); g.fillStyle = on ? "#fff" : q.c; g.fill(ICONO[c]); g.restore() }
-    else { const r = rotulo("DFJK"[c], G.c * .4, on ? "#fff" : q.c); g.drawImage(r, X(c + .5, 1) - r.width / 2, (ya + yb) / 2 - r.height * .5) }
-  }
+  for (let c = 0; c < 4; c++) { const b = boton(c, J.abajo[c] > 0 ? 1 : 0); g.drawImage(b.t, b.x, b.y) }
   // teclas, de lejos a cerca
   let fin = J.i0; while (fin < J.notas.length && J.notas[fin].t < t + cae) fin++;
   for (let i = fin - 1; i >= J.i0; i--) {
@@ -369,7 +376,10 @@ function cuadro(ms) {
   }
   // golpes
   while (J.efectos.length && ms - J.efectos[0].ms > 360) J.efectos.shift();
-  for (const e of J.efectos) { const x = X(e.c + .5, 1); if (e.u < 2 && e.q < 3) { const z = Math.max(0, (ms - e.ms) / 130); if (z < 1) tecla(e.c, e.u * (1 - z), largo * (1 + z * .22), 1 - z * z) } if (!e.v) { e.v = 1; if (e.q < 3) chispas(x, G.yL, e.q ? 6 : 13, e.q ? CARRIL[e.c].c : 0, H * .62) } const p = Math.max(0, Math.min(1, (ms - e.ms) / 360)), k = 1 - (1 - p) ** 3, w = G.c * (.5 + (quieto ? 0 : k * .5)); g.globalAlpha = 1 - p; g.lineWidth = (e.q ? 5 : 9) * D * (1 - p) + D; g.strokeStyle = e.q === FALLO ? "#ff3b2a" : e.q ? CARRIL[e.c].c : "#fff"; g.beginPath(); g.ellipse(x, G.yL, w, w * .62, 0, 0, 6.3); g.stroke(); g.globalAlpha = 1 }
+  for (const e of J.efectos) {
+    const z = (ms - e.ms) / 150; if (e.u < 2 && e.q < 3 && z < 1) tecla(e.c, e.u - Math.max(0, ms - e.ms) / 1000 / cae, largo, 1 - Math.max(0, z));
+    if (!e.v) { e.v = 1; if (e.q < 3) chispas(X(e.c + .5, 1), G.yL, e.q ? 3 : 6, e.q ? CARRIL[e.c].c : 0, H * .5) }
+  }
   volarChispas(dt);
   // sirenas: la sospecha está alta (dos destellos por segundo)
   if (J.sosp > 55) { const a = Math.min(1, (J.sosp - 55) / 30), o = quieto ? .5 : Math.sin(ms / 160) * .5 + .5; g.fillStyle = G.sirena[0]; g.globalAlpha = a * o; g.fillRect(0, 0, W / 2, H); g.fillStyle = G.sirena[1]; g.globalAlpha = a * (1 - o); g.fillRect(W / 2, 0, W / 2, H); g.globalAlpha = 1 }
@@ -499,7 +509,7 @@ function muestra() {
   callar(); const c = TODAS[sel]; if (!ctx || !aj.previa || c.c || !enMenu()) return;
   esperaM = setTimeout(async () => { try { await cargar(c.id) } catch { return } if (!enMenu() || TODAS[sel] !== c || fuenteM || buferId !== c.id || ctx.state !== "running") return; const s = ctx.createBufferSource(), a = ctx.createGain(), i = Math.max(0, MAPAS[c.id].fp / 1000 - .05); s.buffer = bufer; s.loop = true; s.loopStart = i; s.loopEnd = Math.min(bufer.duration, i + 22); a.gain.value = 0; a.gain.setTargetAtTime(.55, ctx.currentTime, .15); s.connect(a).connect(salida); s.start(0, i); fuenteM = {s, a} }, 450);
 }
-for (const ev of ["pointerup", "touchend", "click"]) addEventListener(ev, async () => { if (ctx?.state === "running" || J) return; await abrirAudio(); muestra() });
+for (const ev of ["pointerup", "touchend", "click"]) addEventListener(ev, async () => { if (J || ctx?.state === "running" && !(puente && !puente.no && puente.a.paused)) return; await abrirAudio(); muestra() });
 function abrirHoja(v) {
   $("#hoja").hidden = false; $("#hoja").scrollTop = 0; const m = $("#vista"); m.textContent = ""; $("#hTitulo").textContent = v; $("#menu").inert = true; $("#bCerrar").focus({preventScroll:true});
   if (v === "Ranking") { const s = crear("select"); s.setAttribute("aria-label", "Tabla"); s.add(new Option("General (suma de las canciones)", "general")); for (const c of TODAS) s.add(new Option((c.c ? "Piano: " : "") + c.n, c.id)); const caja = crear("div"); s.onchange = () => pintarTabla(caja, s.value, 50); m.append(s, caja); s.onchange() } else ajustes(m);
@@ -509,9 +519,11 @@ const cerrarHoja = () => { medidor?.(); $("#hoja").hidden = true; $("#menu").ine
 let ctx, salida, filtro, analiza, bufer = null, buferId = null;
 /* salida normal o, si el móvil silencia el audio web, a través de un reproductor <audio> */
 let puente = null;
+/* si el móvil no deja usar el reproductor, vuelve sola a la salida normal */
+const tocarPuente = () => puente.a.play().catch(e => { if (e.name !== "AbortError" && e.name !== "NotAllowedError") { puente.no = true; encaminar() } });
 function encaminar() {
   salida.disconnect(); salida.connect(analiza);
-  if (aj.alt && ctx.createMediaStreamDestination) { if (!puente) { puente = {d:ctx.createMediaStreamDestination(), a:new Audio()}; puente.a.srcObject = puente.d.stream; puente.a.setAttribute("playsinline", "") } salida.connect(puente.d); puente.a.play().catch(() => {}) }
+  if (tactil && !puente?.no && ctx.createMediaStreamDestination) { if (!puente) { puente = {d:ctx.createMediaStreamDestination(), a:new Audio()}; puente.a.srcObject = puente.d.stream; puente.a.setAttribute("playsinline", "") } salida.connect(puente.d); tocarPuente() }
   else { puente?.a.pause(); salida.connect(ctx.destination) }
 }
 function abrirAudio() {
@@ -521,12 +533,8 @@ function abrirAudio() {
     salida = ctx.createGain(); filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 20000; filtro.Q.value = .3;
     analiza = ctx.createAnalyser(); analiza.fftSize = 128; analiza.smoothingTimeConstant = .7; salida.connect(analiza); filtro.connect(salida); encaminar();
   }
-  if (aj.alt && puente?.a.paused) puente.a.play().catch(() => {});
+  if (puente && !puente.no && puente.a.paused) tocarPuente();
   if (ctx.state !== "running") { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start() } // desbloqueo dentro del propio toque
-  if (/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && !abrirAudio.eco) { // en iPhone evita que el interruptor de silencio calle el juego
-    const w = new Uint8Array(44 + 800).fill(128); w.set([82,73,70,70,68,3,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,64,31,0,0,64,31,0,0,1,0,8,0,100,97,116,97,32,3,0,0]);
-    const a = abrirAudio.eco = new Audio(URL.createObjectURL(new Blob([w], {type:"audio/wav"}))); a.loop = true; a.setAttribute("playsinline", ""); a.play().catch(() => { abrirAudio.eco = null });
-  }
   salida.gain.value = aj.vol; if (ctx.state !== "running") return ctx.resume();
 }
 /* Reloj: tiempo del audio que se está OYENDO, derivado siempre de Web Audio y
@@ -607,7 +615,7 @@ function mapaPiano(p, nivel) {
 }
 
 /* ---------- partida ---------- */
-let J = null;
+let J = null, sesgo = leer("sesgo", 0);
 const FALLO = 3;
 async function jugar(id, nivel) {
   const cancion = porId(id); if (jugar.ocupado) return; jugar.ocupado = true; callar();
@@ -640,33 +648,37 @@ function pausar() {
 async function seguir() { if (J?.estado !== "pausa") return; await abrirAudio(); $("#pausa").hidden = true; $("#bPausa").hidden = false; document.activeElement?.blur(); arrancar(J.pos) }
 
 function sumar(q) { // q: 0 clavado, 1 bien, 2 justo, 3 fallo
-  const peso = [1, .7, .35, 0][q]; J.cuenta[q]++;
+  const peso = [1, .85, .6, 0][q]; J.cuenta[q]++;
   if (q === FALLO) { J.combo = 0; J.sosp += J.N.falla }
-  else { J.combo++; J.mejor = Math.max(J.mejor, J.combo); J.crudo = (J.crudo || 0) + peso * (.8 + .2 * Math.min(1, J.combo / 50)); J.sosp = Math.max(0, J.sosp - [1.2, .5, 0][q]) }
+  else { J.combo++; J.mejor = Math.max(J.mejor, J.combo); J.crudo = (J.crudo || 0) + peso * (.8 + .2 * Math.min(1, J.combo / 50)); J.sosp = Math.max(0, J.sosp - [1.5, 1, .5][q]) }
   if (!J.tope) { let s = 0; for (let i = 1; i <= J.total; i++) s += .8 + .2 * Math.min(1, i / 50); J.tope = s }
   J.puntos = Math.min(J.N.max, J.N.max * (J.crudo || 0) / J.tope); J.rot = {q, ms:performance.now()};
   if (J.sosp >= 100) acabar(false);
 }
-function pulsar(c, ms) {
-  if (!J || J.estado !== "juega") return; if (desfase === null) reloj(); const t = ahora(ms), v = J.N.v; J.abajo[c]++;
-  let n = null; for (let i = J.i0; i < J.notas.length; i++) { const m = J.notas[i]; if (m.t > t + v[2]) break; if (m.c === c && !m.j && Math.abs(m.t - t) <= v[2]) { n = m; break } }
-  if (!n) {
-    let cerca = false; for (let i = J.i0; i < J.notas.length && J.notas[i].t < t + .4 && !cerca; i++) cerca = !J.notas[i].j;
-    if (cerca) { J.combo = 0; J.sosp += 3; J.rot = {q:FALLO, ms:performance.now(), falso:true}; J.efectos.push({c, q:FALLO, ms, u:9}); if (J.piano) sonar(cuerda(33), .25); if (J.sosp >= 100) acabar(false) }
-    return;
+/* la tecla sin tocar más cercana de esa columna, si está dentro del margen */
+function cercana(c, t, tope) { let n = null, d = tope; for (let i = J.i0; i < J.notas.length; i++) { const m = J.notas[i]; if (m.t > t + tope) break; if (m.c === c && !m.j) { const e = Math.abs(m.t - t); if (e <= d) { d = e; n = m } } } return n }
+/* lado: columna vecina si el dedo ha caído casi en la frontera */
+function pulsar(c, ms, lado = -1) {
+  if (!J || J.estado !== "juega") return c; if (desfase === null) reloj(); const real = ahora(ms), t = real - sesgo, v = J.v ??= margen();
+  let n = cercana(c, t, v[2]); if (!n && lado >= 0 && (n = cercana(lado, t, v[2]))) c = lado; J.abajo[c]++;
+  if (!n) { // toque de más: no rompe el combo, solo sube un poco la sospecha para que no valga aporrear
+    let cerca = false; for (let i = J.i0; i < J.notas.length && J.notas[i].t < t + .5 && !cerca; i++) cerca = !J.notas[i].j;
+    if (cerca) { J.sosp += 2; if (J.piano) sonar(cuerda(33), .2); if (J.sosp >= 100) acabar(false) }
+    return c;
   }
+  sesgo = Math.max(-.08, Math.min(.08, sesgo + (real - n.t - sesgo) * .06)); // se adapta poco a poco al retardo de cada móvil
   const e = Math.abs(n.t - t), q = e <= v[0] ? 0 : e <= v[1] ? 1 : 2; n.j = q + 1;
   if (J.piano) { // cada tecla acertada toca la siguiente nota de la melodía; los acordes de dos teclas suenan una vez
     if (J.ultimoPar !== n.i) { const s = J.sones[Math.min(J.son++, J.sones.length - 1)]; for (const [m, a] of s) sonar(cuerda(m), a) } J.ultimoPar = n.i;
   } else if (aj.toque) tic(0, .3);
-  J.efectos.push({c, q, ms, u:(n.t - t) / (J.N.cae / aj.vel)}); if (n.d) { J.sosten[c] = n } sumar(q);
+  J.efectos.push({c, q, ms, u:(n.t - real) / (J.N.cae / aj.vel)}); if (n.d) { J.sosten[c] = n } sumar(q); return c;
 }
 function soltar(c, ms) {
   if (!J || J.estado !== "juega") return; J.abajo[c] = Math.max(0, J.abajo[c] - 1); const n = J.sosten[c];
-  if (n && !J.abajo[c]) { J.sosten[c] = null; n.fin = true; const t = ahora(ms); if (t < n.t + n.d - .16) { n.suelto = true; sumar(FALLO) } else { J.efectos.push({c, q:0, ms}); sumar(0) } }
+  if (n && !J.abajo[c]) { J.sosten[c] = null; n.fin = true; const t = ahora(ms); if (t < n.t + n.d - .4) { n.suelto = true; sumar(t > n.t + n.d * .45 ? 2 : FALLO) } else { J.efectos.push({c, q:0, ms}); sumar(0) } }
 }
 function acabar(entera) {
-  if (J.estado === "fin") return; J.estado = "fin"; const t = ctx.currentTime;
+  if (J.estado === "fin") return; J.estado = "fin"; guardar("sesgo", sesgo); const t = ctx.currentTime;
   if (J.fuente && !entera) { const s = J.fuente; filtro.frequency.cancelScheduledValues(t); filtro.frequency.setValueAtTime(900, t); filtro.frequency.exponentialRampToValueAtTime(120, t + .7); s.stop(t + .75); J.fuente = null }
   $("#bPausa").hidden = true; J.entera = entera; const k = J; setTimeout(() => { if (J === k) resultado() }, entera ? 350 : 950);
 }
@@ -687,8 +699,8 @@ function ajustes(m) {
     if (tomas.length >= 14) { const o = tomas.slice(3).sort((a, b) => a - b), md = Math.round(o[5]), disp = o[8] - o[2]; if (disp > 90) return fin("Los toques han salido muy desiguales. Toca para repetir"); L.pon(Math.max(-150, Math.min(400, md))); fin(`Listo: ${md} ms. Toca para repetir`) }
   }
   rango("Velocidad de caída", "vel", .7, 1.5, .05, x => "×" + x.toFixed(2).replace(".", ","), "Solo cambia lo separadas que ves las teclas. No afecta a la puntuación.");
-  rango("Volumen", "vol", 0, 1, .05, x => Math.round(x * 100) + " %", "¿No se oye nada? Sube también el volumen del dispositivo y quita el modo silencio.").d.append(probar());
-  for (const [txt, k] of [["Música en el menú", "previa"], ["Clic al acertar", "toque"], ["Sonido alternativo, si no oyes nada", "alt"]]) { const d = crear("div", "ajuste"), l = crear("label", "", txt), c = crear("input"); c.type = "checkbox"; c.checked = aj[k]; c.onchange = () => { aj[k] = c.checked; guardar("ajustes", aj); if (!aj.previa) callar(); if (k === "alt") { if (ctx) encaminar(); acorde() } }; l.append(c); d.append(l); m.append(d) }
+  rango("Volumen", "vol", 0, 1, .05, x => Math.round(x * 100) + " %", "¿No se oye nada? Sube también el volumen del dispositivo.").d.append(probar());
+  for (const [txt, k] of [["Música en el menú", "previa"], ["Clic al acertar", "toque"]]) { const d = crear("div", "ajuste"), l = crear("label", "", txt), c = crear("input"); c.type = "checkbox"; c.checked = aj[k]; c.onchange = () => { aj[k] = c.checked; guardar("ajustes", aj); if (!aj.previa) callar(); }; l.append(c); d.append(l); m.append(d) }
   m.append(crear("p", "nota", "En el ordenador se juega con D, F, J y K. Escape pausa. En el móvil, toca en cualquier punto de la columna."));
 }
 const ponerNombre = () => { $("#elNombre").textContent = nombre; $("#inicial").textContent = (nombre || "?")[0] };
@@ -707,7 +719,7 @@ addEventListener("keydown", e => { if (J || e.code !== "Escape") return; if (!$(
 const TECLA = {KeyD:0, KeyF:1, KeyJ:2, KeyK:3}, pisadas = new Set;
 addEventListener("keydown", e => { if (!J) return; if (e.code === "Escape") { J.estado === "pausa" ? seguir() : pausar(); return } const c = TECLA[e.code]; if (c === undefined || e.ctrlKey || e.metaKey || J.estado !== "juega") return; e.preventDefault(); if (e.repeat || pisadas.has(c)) return; pisadas.add(c); pulsar(c, instante(e)) });
 addEventListener("keyup", e => { const c = TECLA[e.code]; if (c === undefined || !pisadas.delete(c)) return; soltar(c, instante(e)) });
-lienzo.addEventListener("pointerdown", e => { if (!J || J.estado !== "juega") return; e.preventDefault(); const c = Math.min(3, Math.max(0, Math.floor((e.clientX * D - G.x) / G.c))); J.dedos.set(e.pointerId, c); pulsar(c, instante(e)) });
+lienzo.addEventListener("pointerdown", e => { if (!J || J.estado !== "juega") return; e.preventDefault(); const p = (e.clientX * D - G.x) / G.c, c = Math.min(3, Math.max(0, Math.floor(p))), f = p - c, l = f < .22 ? c - 1 : f > .78 ? c + 1 : -1; J.dedos.set(e.pointerId, pulsar(c, instante(e), l > 3 ? -1 : l)) });
 for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, e => { const c = J?.dedos.get(e.pointerId); if (c === undefined) return; J.dedos.delete(e.pointerId); soltar(c, instante(e)) });
 lienzo.addEventListener("touchstart", e => e.preventDefault(), {passive:false}); addEventListener("contextmenu", e => { if (J) e.preventDefault() });
 addEventListener("blur", () => { pisadas.clear(); pausar() }); document.addEventListener("visibilitychange", () => { if (document.hidden) { pausar(); callar(); medidor?.() } else muestra() });
